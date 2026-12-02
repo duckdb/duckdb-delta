@@ -1,0 +1,91 @@
+# name: test/sql/main/count_star_from_log.test
+# description: An unfiltered count(*) over a Delta table is answered from the row counts in the log
+# group: [main]
+
+require parquet
+
+require delta
+
+require notwindows
+
+# Versions 0/1/2 of a copy of simple_table: 10, 11 and 12 rows in 1, 2 and 3 data files.
+statement ok
+FROM copy_dir('data/inlined/simple_table', '{TEMP_DIR}/main/count_star_from_log');
+
+statement ok
+ATTACH '{TEMP_DIR}/main/count_star_from_log/delta_lake' AS t (TYPE delta);
+
+statement ok
+INSERT INTO t VALUES (10);
+
+statement ok
+INSERT INTO t VALUES (11);
+
+statement ok
+DETACH t;
+
+# The count is right, and no data file is read to get it
+query I
+SELECT count(*) FROM delta_scan('{TEMP_DIR}/main/count_star_from_log/delta_lake');
+----
+12
+
+query II
+EXPLAIN SELECT count(*) FROM delta_scan('{TEMP_DIR}/main/count_star_from_log/delta_lake');
+----
+physical_plan	<!REGEX>:.*Delta Scan.*
+
+# The same through an attached table
+statement ok
+ATTACH '{TEMP_DIR}/main/count_star_from_log/delta_lake' AS t (TYPE delta);
+
+query I
+SELECT count(*) FROM t;
+----
+12
+
+query II
+EXPLAIN SELECT count(*) FROM t;
+----
+physical_plan	<!REGEX>:.*Delta Scan.*
+
+statement ok
+DETACH t;
+
+# A pinned version counts the files of that version
+query I
+SELECT count(*) FROM delta_scan('{TEMP_DIR}/main/count_star_from_log/delta_lake', version => 0);
+----
+10
+
+query I
+SELECT count(*) FROM delta_scan('{TEMP_DIR}/main/count_star_from_log/delta_lake', version => 1);
+----
+11
+
+query II
+EXPLAIN SELECT count(*) FROM delta_scan('{TEMP_DIR}/main/count_star_from_log/delta_lake', version => 1);
+----
+physical_plan	<!REGEX>:.*Delta Scan.*
+
+# A filter can drop rows of the files it keeps, so the data files are read
+query I
+SELECT count(*) FROM delta_scan('{TEMP_DIR}/main/count_star_from_log/delta_lake') WHERE i >= 10;
+----
+2
+
+query II
+EXPLAIN SELECT count(*) FROM delta_scan('{TEMP_DIR}/main/count_star_from_log/delta_lake') WHERE i >= 10;
+----
+physical_plan	<REGEX>:.*Delta Scan.*
+
+# The log has no row count for the files of this table, so the data files are read
+query I
+SELECT count(*) FROM delta_scan('data/inlined/count_star_no_row_count/delta_lake');
+----
+10
+
+query II
+EXPLAIN SELECT count(*) FROM delta_scan('data/inlined/count_star_no_row_count/delta_lake');
+----
+physical_plan	<REGEX>:.*Delta Scan.*
