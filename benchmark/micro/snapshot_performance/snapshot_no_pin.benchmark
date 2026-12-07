@@ -13,7 +13,7 @@ load
 ATTACH './data/generated/tpch_sf1_90commits/lineitem/delta_lake' as lineitem_no_pin (TYPE delta);
 
 run
-SELECT COUNT(*) FROM lineitem_no_pin
+SELECT COUNT(l_orderkey) FROM lineitem_no_pin
 
 result I
 6001215

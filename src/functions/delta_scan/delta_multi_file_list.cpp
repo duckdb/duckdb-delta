@@ -1420,6 +1420,35 @@ unique_ptr<NodeStatistics> DeltaMultiFileList::GetCardinality(ClientContext &con
 	return nullptr;
 }
 
+bool DeltaMultiFileList::TryGetPartitionStats(vector<PartitionStatistics> &result) const {
+	result.clear();
+	unique_lock<mutex> lck(lock);
+
+	// A pushed-down filter prunes files by their stats, and the scan applies it again to the rows of the files it
+	// keeps, so the rows of the remaining files are not the rows the scan returns
+	if (table_filters.HasFilters()) {
+		return false;
+	}
+
+	// Expand all files from the log: no data file is opened
+	GetTotalFileCountInternal();
+
+	vector<PartitionStatistics> stats_per_file;
+	stats_per_file.reserve(metadata.size());
+	for (auto &file : metadata) {
+		// Without a row count, or with a deletion vector longer than the file, the log does not give the count
+		if (file->cardinality == DConstants::INVALID_INDEX || file->selection_vector.len > file->cardinality) {
+			return false;
+		}
+		PartitionStatistics stats;
+		stats.count = file->cardinality - file->DeletedRowCount();
+		stats.count_type = CountType::COUNT_EXACT;
+		stats_per_file.push_back(std::move(stats));
+	}
+	result = std::move(stats_per_file);
+	return true;
+}
+
 idx_t DeltaMultiFileList::GetVersion() {
 	unique_lock<mutex> lck(lock);
 	EnsureSnapshotInitialized();

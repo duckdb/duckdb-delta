@@ -17,6 +17,7 @@
 #include "duckdb/common/multi_file/multi_file_reader.hpp"
 #include "duckdb/common/multi_file/multi_file_data.hpp"
 #include "duckdb/common/multi_file/multi_file_list.hpp"
+#include "duckdb/function/partition_stats.hpp"
 #include "duckdb/parser/constraints/not_null_constraint.hpp"
 #include "duckdb/planner/filter/expression_filter.hpp"
 
@@ -45,6 +46,15 @@ struct DeltaFileMetaData {
 	ffi::KernelBoolSlice selection_vector = {nullptr, 0};
 
 	identifier_map_t<Value> partition_map;
+
+	//! The number of rows the deletion vector deletes: true keeps a row, false deletes it
+	idx_t DeletedRowCount() const {
+		idx_t deleted_rows = 0;
+		for (idx_t i = 0; i < selection_vector.len; i++) {
+			deleted_rows += !selection_vector.ptr[i];
+		}
+		return deleted_rows;
+	}
 
 	unique_ptr<vector<unique_ptr<ParsedExpression>>> transform_expression;
 };
@@ -133,6 +143,10 @@ public:
 	FileExpandResult GetExpandResult() const override;
 	idx_t GetTotalFileCount() const override;
 	unique_ptr<NodeStatistics> GetCardinality(ClientContext &context) const override;
+	//! One exact row count per file, from the log alone: its stats row count less its deleted rows. Leaves `result`
+	//! empty and returns false when the log cannot answer: a filter was pushed down, a file has no row count, or a
+	//! deletion vector reaches past the end of its file.
+	bool TryGetPartitionStats(vector<PartitionStatistics> &result) const;
 	DeltaFileMetaData &GetMetaData(idx_t index) const;
 	idx_t GetVersion();
 	//! Pin what this list will read. A timestamp is resolved against the log when the snapshot is

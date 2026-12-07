@@ -1,0 +1,16 @@
+# name: benchmark/micro/snapshot_performance/delta_count_star.benchmark
+# description: An unfiltered count(*) is answered from the row counts in the log, without reading a data file
+# group: [aggregate]
+
+name delta_count_star
+group snapshot_performance
+
+require delta
+
+require parquet
+
+run
+SELECT COUNT(*) FROM delta_scan('./data/generated/tpch_sf1_90commits/lineitem/delta_lake')
+
+result I
+6001215

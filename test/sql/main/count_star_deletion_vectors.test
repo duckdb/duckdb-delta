@@ -1,0 +1,92 @@
+# name: test/sql/main/count_star_deletion_vectors.test
+# description: count(*) over a Delta table with deletion vectors leaves the deleted rows out
+# group: [main]
+
+require parquet
+
+require delta
+
+# Three data files of 100 rows each (ids 0 to 299). A DELETE of the ids divisible by ten wrote a deletion vector of ten
+# rows for each file, so 270 rows are left.
+query I
+SELECT count(*) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake');
+----
+270
+
+# The count comes from the log: the row counts of the files less the rows of their deletion vectors
+query II
+EXPLAIN SELECT count(*) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake');
+----
+physical_plan	<!REGEX>:.*Delta Scan.*
+
+# Reading the rows gives the same count
+query I
+SELECT count(*) FROM (SELECT id FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake') OFFSET 0);
+----
+270
+
+# A filter makes the scan read the files, and the deletion vectors still apply
+query I
+SELECT count(*) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake') WHERE id < 100;
+----
+90
+
+query II
+EXPLAIN SELECT count(*) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake') WHERE id < 100;
+----
+physical_plan	<REGEX>:.*Delta Scan.*
+
+# A filter that is not pushed into the file list still makes the scan read the files
+query I
+SELECT count(*) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake', pushdown_filters => 'none') WHERE id < 100;
+----
+90
+
+query II
+EXPLAIN SELECT count(*) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake', pushdown_filters => 'none') WHERE id < 100;
+----
+physical_plan	<REGEX>:.*Delta Scan.*
+
+# Other aggregates read the files
+query III
+SELECT count(*), min(id), max(id) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake');
+----
+270	1	299
+
+query I
+SELECT count(*) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake') USING SAMPLE 10 ROWS;
+----
+10
+
+# Version 3 is before the DELETE: three files of 100 rows without deletion vectors. Version 0 has no files.
+query I
+SELECT count(*) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake', version => 3);
+----
+300
+
+query I
+SELECT count(*) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake', version => 0);
+----
+0
+
+# The Parquet footers say 300 rows. With every footer cached and the cache not validated, the count must still be 270
+statement ok
+SET parquet_metadata_cache = true;
+
+statement ok
+SET validate_external_file_cache = 'NO_VALIDATION';
+
+query I
+SELECT count(id) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake');
+----
+270
+
+query I
+SELECT count(*) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake');
+----
+270
+
+query I
+SELECT min(id) FROM delta_scan('data/inlined/deletion_vectors_count_star/delta_lake');
+----
+1

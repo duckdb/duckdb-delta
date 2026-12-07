@@ -1,10 +1,12 @@
 #include "delta_functions.hpp"
 #include "functions/delta_scan/delta_scan.hpp"
+#include "functions/delta_scan/delta_multi_file_list.hpp"
 #include "functions/delta_scan/delta_multi_file_reader.hpp"
 
 #include "duckdb/catalog/catalog_entry/table_function_catalog_entry.hpp"
 #include "duckdb/common/multi_file/multi_file_states.hpp"
 #include "duckdb/common/type_visitor.hpp"
+#include "duckdb/function/partition_stats.hpp"
 #include "duckdb/function/table_function.hpp"
 #include "duckdb/main/extension_helper.hpp"
 #include "duckdb/main/query_profiler.hpp"
@@ -96,6 +98,14 @@ static bool DeltaScanSupportsPushdownExtract(const FunctionData &bind_data_p, co
 	       !TypeVisitor::Contains(type, LogicalTypeId::INTERVAL);
 }
 
+// Replaces the hook of the parquet scan: the row counts in Parquet footers do not account for deletion vectors
+static vector<PartitionStatistics> DeltaScanGetPartitionStats(ClientContext &context, GetPartitionStatsInput &input) {
+	auto &bind_data = input.bind_data->Cast<MultiFileBindData>();
+	vector<PartitionStatistics> result;
+	bind_data.file_list->Cast<DeltaMultiFileList>().TryGetPartitionStats(result);
+	return result;
+}
+
 TableFunctionSet DeltaFunctions::GetDeltaScanFunction(ExtensionLoader &loader) {
 	// Parquet extension needs to be loaded for this to make sense
 	auto &instance = loader.GetDatabaseInstance();
@@ -119,6 +129,7 @@ TableFunctionSet DeltaFunctions::GetDeltaScanFunction(ExtensionLoader &loader) {
 		function.get_bind_info = nullptr;
 		function.get_virtual_columns = DeltaVirtualColumns;
 		function.supports_pushdown_extract = DeltaScanSupportsPushdownExtract;
+		function.get_partition_stats = DeltaScanGetPartitionStats;
 		function.late_materialization = false;
 
 		function.to_string = DeltaFunctionToString;
