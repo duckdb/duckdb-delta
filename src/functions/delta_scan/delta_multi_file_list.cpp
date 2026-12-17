@@ -169,7 +169,7 @@ static ffi::ExclusiveEngineBuilder *CreateBuilder(ClientContext &context, const 
 	optional_ptr<const KeyValueSecret> matched_secret;
 	unique_ptr<KeyValueSecretReader> matched_secret_reader;
 	if (secret_match.HasMatch()) {
-		matched_secret = &dynamic_cast<const KeyValueSecret &>(*secret_match.secret_entry->secret);
+		matched_secret = &secret_match.secret_entry->secret->Cast<KeyValueSecret>();
 		matched_secret_reader = make_uniq<KeyValueSecretReader>(*matched_secret, context.GetContext());
 	}
 
