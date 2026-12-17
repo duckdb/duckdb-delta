@@ -16,7 +16,7 @@ foreach mode name id
 #
 
 query III
-SELECT * FROM delta_scan('data/inlined/column_mapping/spark_partitioned_${mode}_mode') ORDER BY id;
+SELECT * FROM delta_scan('data/inlined/column_mapping/spark_partitioned_{mode}_mode') ORDER BY id;
 ----
 1	a	10
 2	a	20
@@ -24,24 +24,24 @@ SELECT * FROM delta_scan('data/inlined/column_mapping/spark_partitioned_${mode}_
 4	NULL	40
 
 query II
-SELECT p, count(*) FROM delta_scan('data/inlined/column_mapping/spark_partitioned_${mode}_mode') GROUP BY p ORDER BY p;
+SELECT p, count(*) FROM delta_scan('data/inlined/column_mapping/spark_partitioned_{mode}_mode') GROUP BY p ORDER BY p;
 ----
 a	2
 b	1
 NULL	1
 
 query I
-SELECT id FROM delta_scan('data/inlined/column_mapping/spark_partitioned_${mode}_mode') WHERE p = 'b';
+SELECT id FROM delta_scan('data/inlined/column_mapping/spark_partitioned_{mode}_mode') WHERE p = 'b';
 ----
 3
 
 query I
-SELECT id FROM delta_scan('data/inlined/column_mapping/spark_partitioned_${mode}_mode') WHERE p IS NULL;
+SELECT id FROM delta_scan('data/inlined/column_mapping/spark_partitioned_{mode}_mode') WHERE p IS NULL;
 ----
 4
 
 query I
-SELECT partitions['p'] FROM delta_list_files('data/inlined/column_mapping/spark_partitioned_${mode}_mode')
+SELECT partitions['p'] FROM delta_list_files('data/inlined/column_mapping/spark_partitioned_{mode}_mode')
 WHERE partitions['p'] IN ('a', 'b') ORDER BY 1;
 ----
 a

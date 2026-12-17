@@ -18,11 +18,11 @@ foreach mode name id
 #
 
 statement ok
-ATTACH '{TEMP_DIR}/ctas_part_${mode}' AS part (TYPE delta);
+ATTACH '{TEMP_DIR}/ctas_part_{mode}' AS part (TYPE delta);
 
 # The string 'NULL' is a partition of its own, apart from the NULL partition
 statement ok
-CREATE TABLE part.part PARTITIONED BY (p) WITH ('delta.columnMapping.mode' = '${mode}') AS
+CREATE TABLE part.part PARTITIONED BY (p) WITH ('delta.columnMapping.mode' = '{mode}') AS
 SELECT * FROM (VALUES (1, 'a', 10), (2, 'b', 20), (3, NULL, 30), (4, 'NULL', 40)) t(id, p, v);
 
 query III
@@ -41,7 +41,7 @@ SELECT id FROM part.part WHERE p = 'b';
 # Every add action is keyed by p's physical name, and only by it
 query II
 WITH log AS (
-    SELECT json AS j FROM read_ndjson_objects('{TEMP_DIR}/ctas_part_${mode}/_delta_log/*.json')
+    SELECT json AS j FROM read_ndjson_objects('{TEMP_DIR}/ctas_part_{mode}/_delta_log/*.json')
 ), physical AS (
     SELECT json_extract_string(f, '$.metadata."delta.columnMapping.physicalName"') AS name
     FROM log, unnest(json_extract(json_extract_string(j, '$.metaData.schemaString'), '$.fields[*]')) AS t(f)
@@ -56,14 +56,14 @@ FROM log WHERE json_extract(j, '$.add') IS NOT NULL;
 # so these files leave it out, as Spark writes them: 4 files of id and v.
 query II
 SELECT count(*) FILTER (name LIKE 'col-%' AND field_id IS NOT NULL), count(*) FILTER (name IN ('id', 'p', 'v'))
-FROM parquet_schema('{TEMP_DIR}/ctas_part_${mode}/*/*.parquet');
+FROM parquet_schema('{TEMP_DIR}/ctas_part_{mode}/*/*.parquet');
 ----
 8	0
 
 # Each partition gets a directory of its own, named part- and 16 hex digits, never after the column
 query II
 SELECT count(*), count(DISTINCT regexp_extract(replace(file, chr(92), '/'), '/(part-[0-9a-f]{16})/duckdb_[^/]*\.parquet$', 1))
-FROM glob('{TEMP_DIR}/ctas_part_${mode}/**/*.parquet');
+FROM glob('{TEMP_DIR}/ctas_part_{mode}/**/*.parquet');
 ----
 4	4
 
@@ -73,7 +73,7 @@ INSERT INTO part.part VALUES (5, 'a', 50);
 
 query II
 SELECT count(*), count(DISTINCT regexp_extract(replace(file, chr(92), '/'), '/(part-[0-9a-f]{16})/', 1))
-FROM glob('{TEMP_DIR}/ctas_part_${mode}/**/*.parquet');
+FROM glob('{TEMP_DIR}/ctas_part_{mode}/**/*.parquet');
 ----
 5	4
 
@@ -93,10 +93,10 @@ DETACH part;
 #
 
 statement ok
-ATTACH '{TEMP_DIR}/ctas_nested_${mode}' AS created (TYPE delta);
+ATTACH '{TEMP_DIR}/ctas_nested_{mode}' AS created (TYPE delta);
 
 statement ok
-CREATE TABLE created.created WITH ('delta.columnMapping.mode' = '${mode}') AS
+CREATE TABLE created.created WITH ('delta.columnMapping.mode' = '{mode}') AS
 SELECT * FROM (VALUES
     (1, {'x': 1, 'inner_s': {'z': 'a'}, 'sl': [5], 'sm': MAP {'q': 6}}, [1], MAP {'k': [1, 2]}),
     (2, NULL, NULL, NULL)) t(id, s, l, m);
@@ -117,14 +117,14 @@ a	5	6
 query II
 SELECT count(*) FILTER (name IN ('s', 'x', 'inner_s', 'z', 'sl', 'sm', 'l', 'm')),
        count(*) FILTER (field_id IS NOT NULL)
-FROM parquet_schema('{TEMP_DIR}/ctas_nested_${mode}/duckdb-*.parquet');
+FROM parquet_schema('{TEMP_DIR}/ctas_nested_{mode}/duckdb-*.parquet');
 ----
 0	9
 
 # Statistics are keyed by physical name at every level of a struct
 query I
 SELECT json_extract_string(json, '$.add.stats') LIKE '%"col-%":{"col-%":1%'
-FROM read_ndjson_objects('{TEMP_DIR}/ctas_nested_${mode}/_delta_log/00000000000000000000.json')
+FROM read_ndjson_objects('{TEMP_DIR}/ctas_nested_{mode}/_delta_log/00000000000000000000.json')
 WHERE json_extract(json, '$.add') IS NOT NULL;
 ----
 true
@@ -146,10 +146,10 @@ DETACH created;
 
 statement ok
 COPY (SELECT range::INTEGER AS id, (range % 2)::VARCHAR AS p, {'x': range::INTEGER} AS s FROM range(4))
-TO '{TEMP_DIR}/copy_cm_${mode}' (FORMAT delta, PARTITION_BY (p), WITH_PROPERTIES {'delta.columnMapping.mode': '${mode}'});
+TO '{TEMP_DIR}/copy_cm_{mode}' (FORMAT delta, PARTITION_BY (p), WITH_PROPERTIES {'delta.columnMapping.mode': '{mode}'});
 
 query III
-SELECT id, p, s.x FROM delta_scan('{TEMP_DIR}/copy_cm_${mode}') ORDER BY id;
+SELECT id, p, s.x FROM delta_scan('{TEMP_DIR}/copy_cm_{mode}') ORDER BY id;
 ----
 0	0	0
 1	1	1
@@ -157,7 +157,7 @@ SELECT id, p, s.x FROM delta_scan('{TEMP_DIR}/copy_cm_${mode}') ORDER BY id;
 3	1	3
 
 query I
-SELECT count(*) FILTER (field_id IS NOT NULL) FROM parquet_schema('{TEMP_DIR}/copy_cm_${mode}/*/*.parquet');
+SELECT count(*) FILTER (field_id IS NOT NULL) FROM parquet_schema('{TEMP_DIR}/copy_cm_{mode}/*/*.parquet');
 ----
 6
 

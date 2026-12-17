@@ -114,7 +114,7 @@ jobs:
           docker compose -f scripts/s3/docker-compose.yml up -d
           scripts/env_s3 scripts/s3/populate.sh
 
-      - run: scripts/env_s3 build/release/test/unittest '*/test/sql/cloud/s3_local/*'
+      - run: scripts/env_s3 build/release/test/unittest 'test/sql/cloud/s3_local/*'
 
   generated-tests-linux:
     name: Generated Tests (Linux)

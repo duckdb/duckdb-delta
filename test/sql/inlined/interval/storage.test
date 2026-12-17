@@ -50,7 +50,7 @@ Cannot store column 'x' of type INTERVAL_DAY_TIME outside a Delta table
 # The same in an attached database file, including a struct field (ALTER ... ADD COLUMN s.f)
 
 statement ok
-ATTACH '__TEST_DIR__/interval_storage.duckdb' AS file_db;
+ATTACH '{TEST_DIR}/interval_storage.duckdb' AS file_db;
 
 statement ok
 CREATE TABLE file_db.nested (id INTEGER, s STRUCT(a INTEGER), l STRUCT(a INTEGER)[]);
