@@ -4,6 +4,8 @@
 #define DEFINE_DEFAULT_ENGINE_BASE 1
 #include "delta_kernel_ffi.hpp"
 #include "duckdb/common/enum_util.hpp"
+#include "duckdb/common/enums/set_scope.hpp"
+#include "duckdb/logging/logging.hpp"
 #include "duckdb/planner/filter/expression_filter.hpp"
 #include "duckdb/planner/filter/table_filter_functions.hpp"
 #include "duckdb/planner/expression.hpp"
