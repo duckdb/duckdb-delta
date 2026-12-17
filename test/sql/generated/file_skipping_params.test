@@ -14,11 +14,16 @@ set enable_logging=true;
 statement ok
 set logging_level = 'INFO';
 
+# A scalar subquery over a table is only known at run time, so it is pushed down as a dynamic filter;
+# (SELECT <constant>) would be folded into a constant filter at plan time
+statement ok
+CREATE TABLE k AS SELECT unnest([2, 12, 13, 102, 103]) AS n;
+
 # delta_scan: ALL filters
 query IIII
 SELECT value1, value3, value2 as v2, part
 FROM delta_scan('./data/generated/test_file_skipping_2/int/delta_lake', pushdown_filters='all')
-WHERE value1=13 AND v2=(select 103)
+WHERE value1=13 AND v2=(SELECT n FROM k WHERE n = 103)
 ----
 13	1003	103	3
 
@@ -35,7 +40,7 @@ CALL truncate_duckdb_logs();
 query IIII
 SELECT value1, value3, value2 as v2, part
 FROM delta_scan('./data/generated/test_file_skipping_2/int/delta_lake', pushdown_filters='constant_only')
-WHERE value1=13 AND v2=(select 103)
+WHERE value1=13 AND v2=(SELECT n FROM k WHERE n = 103)
 ----
 13	1003	103	3
 
@@ -51,7 +56,7 @@ CALL truncate_duckdb_logs();
 query IIII
 SELECT value1, value3, value2 as v2, part
 FROM delta_scan('./data/generated/test_file_skipping_2/int/delta_lake', pushdown_filters='dynamic_only')
-WHERE value1=13 AND v2=(select 103)
+WHERE value1=13 AND v2=(SELECT n FROM k WHERE n = 103)
 ----
 13	1003	103	3
 
@@ -67,7 +72,7 @@ CALL truncate_duckdb_logs();
 query IIII
 SELECT value1, value3, value2 as v2, part
 FROM delta_scan('./data/generated/test_file_skipping_2/int/delta_lake', pushdown_filters='none')
-WHERE value1=13 AND v2=(select 103)
+WHERE value1=13 AND v2=(SELECT n FROM k WHERE n = 103)
 ----
 13	1003	103	3
 
@@ -85,7 +90,7 @@ ATTACH './data/generated/test_file_skipping_2/int/delta_lake' as dt1 (TYPE delta
 query IIII
 SELECT value1, value3, value2 as v2, part
 FROM dt1
-WHERE value1=13 AND v2=(select 103)
+WHERE value1=13 AND v2=(SELECT n FROM k WHERE n = 103)
 ----
 13	1003	103	3
 
@@ -105,7 +110,7 @@ ATTACH './data/generated/test_file_skipping_2/int/delta_lake' as dt2 (TYPE delta
 query IIII
 SELECT value1, value3, value2 as v2, part
 FROM dt2
-WHERE value1=13 AND v2=(select 103)
+WHERE value1=13 AND v2=(SELECT n FROM k WHERE n = 103)
 ----
 13	1003	103	3
 

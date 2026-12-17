@@ -31,8 +31,7 @@ static string CanonicalTablePath(const string &path) {
 //! here. An option then accepts anything that evaluates to a constant, not only a literal.
 static Value ParseCreateTableOption(ClientContext &context, TableFunctionBinder &binder,
                                     const ParsedExpression &expression, const string &name, const LogicalType &type) {
-	auto copy = expression.Copy();
-	auto bound = binder.Bind(copy);
+	auto bound = binder.Bind(expression);
 	auto value = ExpressionExecutor::EvaluateScalar(context, *bound, true);
 	if (value.IsNull()) {
 		throw BinderException("NULL is not a valid value for Delta CREATE TABLE option '%s'", name);

@@ -266,13 +266,17 @@ SELECT INTERVAL '1 day' - NULL, INTERVAL '1 day' - '1 hour', -INTERVAL '1 month'
 ----
 NULL	1 day -01:00:00	-1 month	1 month 1 day
 
-# A subquery result in IN / ANY is not combined with the kind (DuckDB plans it with the built-in casts only); cast one
-# side explicitly
+# A subquery result in IN / ANY is combined with the kind through the registered casts, like a constant
 
-statement error
+query I
 SELECT id FROM t WHERE ym IN (SELECT INTERVAL '14 months');
 ----
-Unimplemented type for cast (INTERVAL -> INTERVAL_YEAR_MONTH)
+1
+
+statement error
+SELECT id FROM t WHERE ym IN (SELECT INTERVAL '1 day');
+----
+Cannot cast INTERVAL '1 day' to INTERVAL_YEAR_MONTH
 
 query I
 SELECT id FROM t WHERE ym IN (SELECT INTERVAL '14 months'::INTERVAL_YEAR_MONTH);

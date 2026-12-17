@@ -11,6 +11,11 @@ require-env GENERATED_DATA_AVAILABLE
 statement ok
 CALL enable_logging(level='info')
 
+# A scalar subquery over a table is only known at run time, so it is pushed down as a dynamic filter;
+# (SELECT <constant>) would be folded into a constant filter at plan time
+statement ok
+CREATE TABLE k AS SELECT unnest([2, 12, 13, 102, 103]) AS n;
+
 ### First we try constant pushdown
 query IIII
 SELECT value1, value3, value2 as v2, part
@@ -51,7 +56,7 @@ CALL truncate_duckdb_logs();
 query IIII
 SELECT value1, value3, value2 as v2, part
 FROM delta_scan('./data/generated/test_file_skipping_2/int/delta_lake')
-WHERE v2 = (SELECT 102)
+WHERE v2 = (SELECT n FROM k WHERE n = 102)
 ----
 12	1002	102	2
 
@@ -69,7 +74,7 @@ CALL truncate_duckdb_logs();
 query IIII
 SELECT value1, value3, value2 as v2, part
 FROM delta_scan('./data/generated/test_file_skipping_2/int/delta_lake')
-WHERE value1 = (SELECT 13)
+WHERE value1 = (SELECT n FROM k WHERE n = 13)
 ----
 13	1003	103	3
 
@@ -87,7 +92,7 @@ CALL truncate_duckdb_logs();
 query IIII
 SELECT value1, value3, value2 as v2, part
 FROM delta_scan('./data/generated/test_file_skipping_2/int/delta_lake')
-WHERE part = (SELECT 2)
+WHERE part = (SELECT n FROM k WHERE n = 2)
 ----
 12	1002	102	2
 
@@ -106,7 +111,7 @@ query IIII
 SELECT value1, value3, value2 as v2, part
 FROM delta_scan('./data/generated/test_file_skipping_2/int/delta_lake')
 WHERE
-    value1=13 AND v2=(select 103)
+    value1=13 AND v2=(SELECT n FROM k WHERE n = 103)
 ----
 13	1003	103	3
 
@@ -122,12 +127,13 @@ dynamic	['(value1 = 13)']	['(value1 = 13)', '(value2 = 103)']	1	1
 statement ok
 CALL truncate_duckdb_logs();
 
-# Slightly weird case here: pushing down an identical dynamic filter and constant filter will make it show up twice with the second doing nothing
+# On duckdb main, a dynamic filter identical to a constant filter already pushed down is skipped, so only the
+# constant one is logged (duckdb v2.0.1 logs a second, dynamic pushdown)
 query IIII
 SELECT value1, value3, value2 as v2, part
 FROM delta_scan('./data/generated/test_file_skipping_2/int/delta_lake')
 WHERE
-    value1=13 AND value1=(select 13)
+    value1=13 AND value1=(SELECT n FROM k WHERE n = 13)
 ----
 13	1003	103	3
 
@@ -137,7 +143,6 @@ FROM delta_filter_pushdown_log()
 ORDER BY filter_type
 ----
 constant	[]	['(value1 = 13)']	5	1
-dynamic	['(value1 = 13)']	['((value1 = 13) AND (value1 = 13))']	1	1
 
 # Clear logging storage
 statement ok
@@ -150,7 +155,7 @@ set delta_scan_explain_files_filtered=false
 query IIII
 SELECT value1, value3, value2 as v2, part
 FROM delta_scan('./data/generated/test_file_skipping_2/int/delta_lake')
-WHERE value1 = (SELECT 12)
+WHERE value1 = (SELECT n FROM k WHERE n = 12)
 ----
 12	1002	102	2
 

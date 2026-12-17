@@ -18,7 +18,7 @@ INSERT INTO iv (id) VALUES (7);
 Delta INSERT does not support column "ym" of type INTERVAL_YEAR_MONTH yet: writing Delta intervals is not implemented
 
 statement ok
-ATTACH '__TEST_DIR__/interval_create' AS created (TYPE delta);
+ATTACH '{TEST_DIR}/interval_create' AS created (TYPE delta);
 
 statement error
 CREATE TABLE created.created (x INTERVAL_DAY_TIME);
@@ -36,7 +36,7 @@ CREATE TABLE created.created AS SELECT ym FROM iv;
 does not support column 'ym' of type INTERVAL_YEAR_MONTH: writing Delta intervals is not supported yet
 
 statement error
-COPY (SELECT s FROM iv) TO '__TEST_DIR__/interval_copy' (FORMAT delta);
+COPY (SELECT s FROM iv) TO '{TEST_DIR}/interval_copy' (FORMAT delta);
 ----
 does not support column 's' of type STRUCT(n INTERVAL_YEAR_MONTH, gap INTERVAL_DAY_TIME) (it holds a INTERVAL_YEAR_MONTH): writing Delta intervals is not supported yet
 

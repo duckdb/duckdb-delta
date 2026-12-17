@@ -9,6 +9,7 @@
 #include "duckdb/execution/physical_plan_generator.hpp"
 #include "duckdb/catalog/catalog_entry/copy_function_catalog_entry.hpp"
 #include "duckdb/main/client_data.hpp"
+#include "duckdb/main/context.hpp"
 #include "duckdb/planner/operator/logical_copy_to_file.hpp"
 #include "functions/delta_scan/delta_scan.hpp"
 #include "duckdb/execution/physical_operator_states.hpp"
@@ -143,7 +144,8 @@ public:
 	}
 
 	static void Register(ClientContext &context, const shared_ptr<DeltaCreateTableAsState> &state) {
-		context.registered_state->Insert(Key(*state), make_shared_ptr<DeltaCreateTableAsCleanup>(state));
+		context.GetContext().GetRegisteredState().Insert(Key(*state),
+		                                                 make_shared_ptr<DeltaCreateTableAsCleanup>(state));
 	}
 
 	void QueryEnd(ClientContext &context, optional_ptr<ErrorData> error) override {
@@ -154,7 +156,7 @@ public:
 			state->CleanUp(context);
 			context.interrupt_state = interrupt_state;
 		}
-		context.registered_state->Remove(Key(*state));
+		context.GetContext().GetRegisteredState().Remove(Key(*state));
 	}
 
 private:
